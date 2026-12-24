@@ -224,3 +224,18 @@ def test_cache_key_changes_with_each_field():
 def test_unknown_backend():
     with pytest.raises(SystemExit, match="Unknown backend"):
         call_backend("paper", "nope")
+
+
+def test_cache_follows_resolved_endpoint_and_ignores_legacy_entries(monkeypatch, capture_http):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://one.test/v1/")
+    cache_dir().mkdir()
+    legacy = cache_dir() / cache_key("paper", "openai", "shared")
+    legacy.write_text("unknown host", encoding="utf-8")
+    calls = capture_http(lambda req: {"choices": [{"message": {"content": req.full_url}}]})
+    first = "https://one.test/v1/chat/completions"
+    second = "https://two.test/v1/chat/completions"
+    assert call_backend("paper", "openai", "shared") == first
+    assert call_backend("paper", "openai", "shared", base_url=first) == first
+    assert call_backend("paper", "openai", "shared", base_url="https://two.test/v1") == second
+    assert call_backend("paper", "openai", "shared") == first
+    assert [request.full_url for request in calls] == [first, second]

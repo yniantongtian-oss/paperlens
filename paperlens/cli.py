@@ -100,11 +100,14 @@ def main(argv: list[str] | None = None) -> int:
     _validate_args(args)
     files = collect_inputs(args.inputs)
     if len(files) == 1:
-        report = _summarize_file(args, files[0])
         if args.output:
-            _write_report(report, Path(args.output))
+            destination = Path(args.output)
+            if destination.is_dir():
+                destination /= _report_name(files[0], args.output_format)
+            _protect_inputs(destination, files)
+            _write_report(_summarize_file(args, files[0]), destination)
         else:
-            sys.stdout.write(report)
+            sys.stdout.write(_summarize_file(args, files[0]))
         return 0
 
     if args.output:
@@ -176,6 +179,14 @@ def _report_name(source: Path, output_format: str) -> str:
     return f"{source.stem}{suffix}"
 
 
+def _protect_inputs(destination: Path, files: list[Path]) -> None:
+    """Check existing files, including symbolic links and hard links, before model calls."""
+    if destination.exists():
+        for source in files:
+            if destination.samefile(source):
+                raise SystemExit(f"[!] Refusing to overwrite input {source}")
+
+
 def _batch_destinations(
     files: list[Path],
     dest_dir: Path,
@@ -192,8 +203,7 @@ def _batch_destinations(
                 f"[!] {source} and {seen[name]} would both write {name}. Rename one of them."
             )
         dest = dest_dir / name
-        if dest.resolve() == source.resolve():
-            raise SystemExit(f"[!] Refusing to overwrite input {source}")
+        _protect_inputs(dest, files)
         seen[name] = source
         planned.append((source, dest))
     dest_dir.mkdir(parents=True, exist_ok=True)
