@@ -263,3 +263,34 @@ def test_console_script_help():
     assert "--retries" in proc.stdout
     assert "--pages" in proc.stdout
     assert "--no-cache" in proc.stdout
+
+
+def test_single_output_directory_and_input_protection(tmp_path, capture_http):
+    source = tmp_path / "note.md"
+    source.write_text("Original", encoding="utf-8")
+    calls = capture_http({"response": "report"})
+    alias = tmp_path / "linked.md"
+    alias.hardlink_to(source)
+    for dest in (alias, source, tmp_path):
+        with pytest.raises(SystemExit, match="overwrite input"):
+            main([str(source), "-o", str(dest)])
+    assert not calls
+    assert source.read_text() == "Original"
+    directory = tmp_path / "reports"
+    directory.mkdir()
+    assert main([str(source), "-o", str(directory)]) == 0
+    assert (directory / "note.md").read_text() == "report\n"
+
+
+def test_batch_checks_all_destinations_before_calling_model(tmp_path, capture_http):
+    first = tmp_path / "alpha.txt"
+    second = tmp_path / "beta.txt"
+    first.write_text("First")
+    second.write_text("Second")
+    (tmp_path / "beta.md").symlink_to(first)
+    calls = capture_http({"response": "report"})
+    with pytest.raises(SystemExit, match="overwrite input"):
+        main([str(first), str(second), "-o", str(tmp_path)])
+    assert not calls
+    assert not (tmp_path / "alpha.md").exists()
+    assert first.read_text() == "First"

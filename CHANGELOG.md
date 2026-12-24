@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Scope OpenAI-compatible response caching to the resolved endpoint. Existing Ollama and Groq caches remain valid.
+- Protect single and batch inputs from accidental overwrite, including linked paths. A single report can also go into an existing output directory.
+
 ## 0.3.0 — 2026-10-22
 
 ### Added

@@ -7,6 +7,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 
@@ -76,8 +77,9 @@ def call_backend(
         raise SystemExit(f"[!] Unknown backend: {name}. Choose from {known}.")
 
     limit = float(timeout if timeout is not None else _DEFAULT_TIMEOUT[name])
+    endpoint = _openai_url(base_url) if name == "openai" else None
     if not no_cache:
-        cached = load_cached(prompt, name, chosen)
+        cached = load_cached(prompt, name, chosen, endpoint=endpoint)
         if cached is not None:
             print(f"[*] Cache hit ({name}, {chosen}).", file=sys.stderr)
             return cached
@@ -87,10 +89,10 @@ def call_backend(
     elif name == "groq":
         text = _call_groq(prompt, chosen, timeout=limit, retries=retries)
     else:
-        text = _call_openai(prompt, chosen, base_url=base_url, timeout=limit, retries=retries)
+        text = _call_openai(prompt, chosen, url=endpoint, timeout=limit, retries=retries)
 
     if not no_cache:
-        store_cached(prompt, name, chosen, text)
+        store_cached(prompt, name, chosen, text, endpoint=endpoint)
     return text
 
 
@@ -141,11 +143,11 @@ def _call_openai(
     prompt: str,
     model: str,
     *,
-    base_url: str | None,
+    url: str,
     timeout: float,
     retries: int,
 ) -> str:
-    url, official = _openai_url(base_url)
+    official = urllib.parse.urlsplit(url).hostname == "api.openai.com"
     key = os.environ.get("OPENAI_API_KEY", "")
     if not key and official:
         raise SystemExit(
@@ -163,13 +165,12 @@ def _call_openai(
     )
 
 
-def _openai_url(base_url: str | None) -> tuple[str, bool]:
+def _openai_url(base_url: str | None) -> str:
     env_root = os.environ.get("OPENAI_BASE_URL", "")
     root = (base_url or env_root or OPENAI_DEFAULT_ROOT).strip().rstrip("/")
-    official = "api.openai.com" in root
     if root.endswith("/chat/completions"):
-        return root, official
-    return f"{root}/chat/completions", official
+        return root
+    return f"{root}/chat/completions"
 
 
 def _chat_completions(

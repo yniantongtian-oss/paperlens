@@ -76,13 +76,13 @@ paperlens paper.pdf --pages 1-5 -o report.md
 paperlens paper.pdf --timeout 180 --retries 4
 ```
 
-A successful model response is stored on disk. The file name is the SHA-256 of the prompt, the backend, and the model, so the same request is not sent twice. `--no-cache` skips the lookup and the write. `echo` is never cached. A hit does not contact the provider. Set `PAPERLENS_CACHE` to choose the directory; otherwise PaperLens uses `$XDG_CACHE_HOME/paperlens` or `~/.cache/paperlens`. The key does not include `--base-url`, so two OpenAI-compatible hosts that share a model name share a cache entry.
+A successful model response is stored on disk. The cache key includes the prompt, backend, model, and resolved endpoint for OpenAI-compatible servers. A server root and its full Chat Completions URL share one entry. `--no-cache` skips the lookup and the write. `echo` is never cached. A hit does not contact the provider. Set `PAPERLENS_CACHE` to choose the directory; otherwise PaperLens uses `$XDG_CACHE_HOME/paperlens` or `~/.cache/paperlens`.
 
 ```bash
 paperlens paper.pdf --no-cache
 ```
 
-Several files, or a directory, produce one report per paper. A directory is scanned one level deep for `.pdf`, `.txt`, and `.md` (hidden files are skipped). With more than one paper, `-o` must be a directory and each report is named from the source stem (`.md` or `.json`). Without `-o`, the reports go to stdout, each marked with the file name.
+Several files, or a directory, produce one report per paper. A directory is scanned one level deep for `.pdf`, `.txt`, and `.md` (hidden files are skipped). With more than one paper, `-o` must be a directory and each report is named from the source stem (`.md` or `.json`). An existing output directory also works for a single paper. PaperLens checks for output paths that would overwrite any input before calling the model. Without `-o`, batch reports go to stdout, each marked with the file name.
 
 ```bash
 paperlens a.pdf b.pdf -o reports/
@@ -166,7 +166,7 @@ CI runs ruff and pytest on Python 3.11 and 3.12.
 
 - A scanned PDF has no text layer. PaperLens stops and says so. `--pages` cannot OCR a page.
 - Section detection needs the heading on its own line. When extraction glues a heading onto the paragraph, that stretch is chunked by size and titled `Document`.
-- Cached responses are reused until you pass `--no-cache`. Changing `--base-url` but not the model name still hits the old entry.
+- Cached responses are reused until you pass `--no-cache`. Old OpenAI-compatible cache entries have no endpoint information and are ignored.
 - The briefing is only as careful as the model. Check claims against the paper.
 
 ## License
